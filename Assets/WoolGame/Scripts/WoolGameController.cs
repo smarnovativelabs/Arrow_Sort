@@ -1,3 +1,4 @@
+using GameConnectivity;
 using TMPro;
 using System;
 using System.Collections;
@@ -13,6 +14,22 @@ namespace WoolGame
         // Retained only for existing scene serialization; campaign data owns startup.
         [SerializeField] bool audioEnabled=true;
         [SerializeField] public WoolSceneRig rig;
+        [Header("Connectivity")]
+        [SerializeField, Tooltip("Require an internet connection to start or continue playing. Leave unchecked to allow offline play.")]
+        private bool requireInternet;
+
+        private InternetRequired connection;
+        private bool CanPlay => !connection || connection.CanPlay;
+
+        private void Awake()
+        {
+            if (!requireInternet) return;
+
+            var gate = new GameObject("Internet Required");
+            gate.transform.SetParent(transform, false);
+            connection = gate.AddComponent<InternetRequired>();
+        }
+
         [Header("Level preview")]
         [SerializeField,Min(1),Tooltip("Enable Open Inspector Level On Play to start this level. During Play use the component menu: Open Inspector Level.")] int inspectorLevel=1;
         [SerializeField] bool openInspectorLevelOnPlay;
@@ -153,7 +170,11 @@ namespace WoolGame
             yield return null;
             float remaining=loadingDeadlineSeconds-(Time.realtimeSinceStartup-loadingStarted);
             if(remaining>0)yield return new WaitForSecondsRealtime(Mathf.Min(.35f,remaining));
-            WoolProgress.MarkStarted();transition=false;hud.EndLaunch();
+            // The connectivity overlay owns the waiting state after the loading animation has finished.
+            hud.EndLaunch();
+            while (!CanPlay) yield return null;
+            WoolProgress.MarkStarted();transition=false;
+            if (!automatedInput) FirebaseManager.Ensure().InitializeAfterStartup();
             #if UNITY_EDITOR
             if(openInspectorLevelOnPlay){OpenInspectorLevel();yield break;}
 #endif
@@ -172,6 +193,7 @@ namespace WoolGame
         }
         public void ResetCampaign()
         {
+            if (!CanPlay) return;
             if(transition)return;
             WoolProgress.ResetProgress(true);WoolProgress.MarkStarted();money=WoolProgress.Coins;LoadLevel(1);
         }
@@ -183,7 +205,13 @@ namespace WoolGame
             hud.PointLevelTutorialAt(Vector2.zero,false);if(tutorialHand)tutorialHand.gameObject.SetActive(false);hud.HideAbilityGuide();
             if(rig.arrowPool)rig.arrowPool.ResetPool();
             hud.SetDanger(0,0);if(flame)flame.ResetBreath();
-            if(attemptStarted&&!ended&&!TutorialCheckpointActive)WoolProgress.MarkFailed(level.Number);
+            if(attemptStarted&&!ended&&!TutorialCheckpointActive)
+            {
+                TrackLevel("level_abandon");
+                WoolProgress.MarkFailed(level.Number);
+            }
+            if (!automatedInput) FirebaseManager.instance?.TrackJourney("home_open",
+                new Firebase.Analytics.Parameter("highest_level",WoolProgress.CurrentLevel));
             if(gameAudio)gameAudio.SetGameplayMusic(false);
             StopAllCoroutines();hud.HideGameplayRule();SetSortWhite(0);paused=false;removeMode=false;phase=Phase.Menu;world.gameObject.SetActive(false);if(rig.authoredLayout)rig.authoredLayout.environment.SetActive(false);
             money=WoolProgress.Coins;hud.EndLaunch();hud.SelectionMode(false,null);hud.Hide();hud.Home(WoolProgress.CurrentLevel,money);
@@ -191,7 +219,7 @@ namespace WoolGame
         void BeginAttempt()
         {
             if(attemptStarted)return;
-            attemptStarted=true;WoolProgress.BeginLevel(level.Number);
+            attemptStarted=true;WoolProgress.BeginLevel(level.Number);TrackLevel("level_start");
         }
 
         void BuildPath()=>rig.authoredLayout.SelectPath(level.Number,rig.route,world,definition.difficulty);
@@ -210,6 +238,7 @@ namespace WoolGame
         }
         public void LoadLevel(int number)
         {
+            if (!CanPlay) return;
             if(gameAudio)gameAudio.SetGameplayMusic(true);
             if(!Application.isPlaying||!hud||!rig||rig.levels.Length==0||number<1||number>WoolEndlessGenerator.MaxLevel)return;
             if(!automatedInput&&!WoolProgress.IsUnlocked(number))return;
@@ -251,7 +280,7 @@ namespace WoolGame
             headDistance=rig.authoredLayout?0:definition.tutorial?.55f:Mathf.Max(.8f,entryTarget-2.4f);entering=true;
             if(rig.entrancePortal){rig.entrancePortal.gameObject.SetActive(!rig.authoredLayout&&definition.tutorial);rig.entrancePortal.localPosition=OnPath(0)+Vector3.back*.1f;}
             var resume=TutorialCheckpointActive?WoolProgress.TutorialCheckpoint:null;
-            if(ValidTutorialState(resume))attemptStarted=true;else BeginAttempt();
+            if(ValidTutorialState(resume)){attemptStarted=true;TrackLevel("level_resume");}else BeginAttempt();
             for(int i=0;i<total;i++){yarn.Add(rig.yarn[i]);yarnRenderers.Add(rig.yarn[i].GetComponent<Renderer>());yarnAmounts.Add(1);rig.SetSectionModel(i,level.Yarn[i]);}
             for(int i=0;i<level.Tiles.Count;i++)
             {
@@ -279,6 +308,7 @@ namespace WoolGame
         }
         void Update()
         {
+            if (!CanPlay) return;
             if(WoolProgress.IsLoaded)money=WoolProgress.Coins;
             bool suspended=paused||transition||removeMode||(hud&&(hud.ModalVisible||hud.AdVisible||hud.AbilityGuideVisible));
             if(hud&&(suspended||ended||level==null||phase==Phase.Menu))hud.SetDanger(0,elapsed);
@@ -404,6 +434,7 @@ namespace WoolGame
         }
         void Pointer(Vector2 screen,int pointerId)
         {
+            if (!CanPlay) return;
             if(hud.ModalVisible||InteractiveUIAt(screen))return;
             if(rig.vehicleCamera&&!rig.vehicleCamera.pixelRect.Contains(screen)&&(!rig.slotCamera||!rig.slotCamera.pixelRect.Contains(screen)))return;
             if(TryGetLockedSlotAtScreenPoint(screen,out int requestedSlot)){OfferBoosterForSlot(0,requestedSlot);return;}
@@ -641,7 +672,7 @@ namespace WoolGame
         {
             if(ended)return;ended=true;phase=Phase.Won;rig.SetDragonAnimation(0);hud.SetDanger(0,0);if(flame)flame.ResetBreath();
 
-            newCompletion=WoolProgress.CompleteLevel(level.Number);money=WoolProgress.Coins;
+            TrackLevel("level_complete");newCompletion=WoolProgress.CompleteLevel(level.Number);money=WoolProgress.Coins;
             var checkpoint=WoolProgress.TutorialCheckpoint;if(checkpoint!=null&&checkpoint.level==level.Number)WoolProgress.ClearTutorialCheckpoint();
             winRewardGranted=WoolProgress.CanClaimCompletionReward(level.Number);
             winBonusClaimed=WoolProgress.HasClaimedCompletionBonus(level.Number);
@@ -700,7 +731,7 @@ namespace WoolGame
         void Lose(string reason)
         {
             if(ended)return;
-            if(attemptStarted)WoolProgress.MarkFailed(level.Number);ended=true;hud.SetDanger(0,elapsed);defeatDistance=headDistance;phase=Phase.Lost;gameAudio.PlayOutcome(false);
+            if(attemptStarted){TrackLevel("level_fail");WoolProgress.MarkFailed(level.Number);}ended=true;hud.SetDanger(0,elapsed);defeatDistance=headDistance;phase=Phase.Lost;gameAudio.PlayOutcome(false);
             KittenCaught(reason);
         }
         void UpdateDragonAnimation(bool suspended)
@@ -805,7 +836,7 @@ namespace WoolGame
             hud.ShowLose(!revived,()=>{
                 if(transition||revived)return;
                 WatchReward(BeginAnimatedRevive,null,WoolLosePresentation.ClearCost,"Continue");
-            },()=>{if(transition)return;LoadLevel(level.Number);},OpenHome);
+            },()=>{if(transition)return;TrackLevel("level_retry");LoadLevel(level.Number);},OpenHome);
         }
         void BeginAnimatedRevive()
         {

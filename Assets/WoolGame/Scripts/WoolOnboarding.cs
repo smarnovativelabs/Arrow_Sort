@@ -137,7 +137,7 @@ namespace WoolGame
             }
         }
         public void ShopGiftCollected(){if(Step==WoolOnboardingStep.Shop)FinishIntroHome();}
-        void FinishIntroHome(){WoolProgress.AdvanceOnboarding(WoolOnboardingStep.Complete);overlay.gameObject.SetActive(false);hud.CloseEngagement();game.OpenHome();shown=(WoolOnboardingStep)(-1);}
+        void FinishIntroHome(){if(Step!=WoolOnboardingStep.Complete)FirebaseManager.instance?.TrackJourney("tutorial_complete");WoolProgress.AdvanceOnboarding(WoolOnboardingStep.Complete);overlay.gameObject.SetActive(false);hud.CloseEngagement();game.OpenHome();shown=(WoolOnboardingStep)(-1);}
         void FinishProfileHome(){WoolProgress.FinishProfileIntro();overlay.gameObject.SetActive(false);hud.CloseEngagement();game.OpenHome();shown=(WoolOnboardingStep)(-1);}
         void Advance(WoolOnboardingStep step){
             if(step==WoolOnboardingStep.Profile&&!WoolProgress.FeatureTutorialOnly){FinishIntroHome();return;}

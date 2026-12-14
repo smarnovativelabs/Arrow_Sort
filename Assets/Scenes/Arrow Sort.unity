@@ -151113,6 +151113,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WoolGame.WoolGameController
   audioEnabled: 1
   rig: {fileID: 1082336507}
+  requireInternet: 0
   inspectorLevel: 1
   openInspectorLevelOnPlay: 0
   amplifySeconds: 12

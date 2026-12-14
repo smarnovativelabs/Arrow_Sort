@@ -5,7 +5,7 @@ namespace WoolGame
     {
         bool TutorialGuidance=>definition&&definition.tutorial&&WoolProgress.OnboardingStep==WoolOnboardingStep.Gameplay&&!WoolProgress.HasCompleted(1);
         bool TutorialCheckpointActive=>TutorialGuidance;
-        public void RestartCurrentLevel(){if(level==null)return;int number=level.Number;if(TutorialCheckpointActive)WoolProgress.ClearTutorialCheckpoint();LoadLevel(number);}
+        public void RestartCurrentLevel(){if(level==null||!CanPlay)return;TrackLevel("level_retry");int number=level.Number;if(TutorialCheckpointActive)WoolProgress.ClearTutorialCheckpoint();LoadLevel(number);}
         int TutorialLayoutHash()
         {
             unchecked
