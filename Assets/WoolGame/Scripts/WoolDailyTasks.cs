@@ -155,6 +155,7 @@ namespace WoolGame
                 int before=WoolProgress.DailyCredits,weekly=WoolProgress.DailyChestCredits;
                 if(WoolProgress.ClaimDailyTask(task)){collecting=true;StartCoroutine(CollectTask(task,before,weekly));}return;
             }
+            WoolGameController.TrackAction("daily_task_go",new Firebase.Analytics.Parameter("task_id",task));
             if(task==1&&shopAction!=null){shopAction();return;}
             playAction?.Invoke();
         }
@@ -162,7 +163,7 @@ namespace WoolGame
         {
             if(collecting)return;
             if(preview.activeSelf&&previewGift==gift){preview.SetActive(false);return;}
-            previewGift=gift;previewAmount.text="x"+(gift==4?500:WoolDailyTaskState.GiftCoins[gift]);
+            WoolGameController.TrackAction("daily_reward_preview",new Firebase.Analytics.Parameter("gift_id",gift));previewGift=gift;previewAmount.text="x"+(gift==4?500:WoolDailyTaskState.GiftCoins[gift]);
             bool done=gift<4?WoolProgress.DailyGiftClaimed(gift):WoolProgress.DailyChestCollected;
             bool ready=gift==4?WoolProgress.DailyChestCredits>=700:WoolProgress.DailyCredits>=(gift+1)*25&&!done;
             previewCollect.interactable=ready;

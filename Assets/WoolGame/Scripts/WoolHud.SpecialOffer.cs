@@ -15,6 +15,7 @@ namespace WoolGame
         }
         public void ShowSpecialOffer()
         {
+            WoolGameController.TrackAction("offer_open",new Firebase.Analytics.Parameter("offer_id","special_offer"));
             if(!specialOffer)return;
             CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);
             specialOffer.Show();

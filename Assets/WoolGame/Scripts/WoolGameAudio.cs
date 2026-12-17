@@ -22,8 +22,8 @@ namespace WoolGame
         void LoadPreferences(){musicEnabled=PlayerPrefs.GetInt("WoolRescue.Music",1)==1;effectsEnabled=PlayerPrefs.GetInt("WoolRescue.Sound",1)==1;preferencesLoaded=true;}
         public bool MusicEnabled{get{if(!preferencesLoaded)LoadPreferences();return musicEnabled;}}
         public bool EffectsEnabled{get{if(!preferencesLoaded)LoadPreferences();return effectsEnabled;}}
-        public void SetMusic(bool enabled){if(!preferencesLoaded)LoadPreferences();musicEnabled=enabled;PlayerPrefs.SetInt("WoolRescue.Music",enabled?1:0);PlayerPrefs.Save();ApplyPreferences();}
-        public void SetEffects(bool enabled){if(!preferencesLoaded)LoadPreferences();effectsEnabled=enabled;PlayerPrefs.SetInt("WoolRescue.Sound",enabled?1:0);PlayerPrefs.Save();ApplyPreferences();}
+        public void SetMusic(bool enabled){if(!preferencesLoaded)LoadPreferences();if(musicEnabled!=enabled)WoolGameController.TrackAction("setting_change",new Firebase.Analytics.Parameter("setting_id","music"),new Firebase.Analytics.Parameter("enabled",enabled?1:0));musicEnabled=enabled;PlayerPrefs.SetInt("WoolRescue.Music",enabled?1:0);PlayerPrefs.Save();ApplyPreferences();}
+        public void SetEffects(bool enabled){if(!preferencesLoaded)LoadPreferences();if(effectsEnabled!=enabled)WoolGameController.TrackAction("setting_change",new Firebase.Analytics.Parameter("setting_id","sound"),new Firebase.Analytics.Parameter("enabled",enabled?1:0));effectsEnabled=enabled;PlayerPrefs.SetInt("WoolRescue.Sound",enabled?1:0);PlayerPrefs.Save();ApplyPreferences();}
         void ApplyPreferences(){bool suspended=adVisible||applicationPaused;if(music)music.mute=!audioAllowed||!MusicEnabled||suspended;if(effects)effects.mute=!audioAllowed||!EffectsEnabled||suspended;if(feedback)feedback.mute=!audioAllowed||!EffectsEnabled||suspended;if(duckVoice)duckVoice.mute=!audioAllowed||!EffectsEnabled||suspended;if(fireSource)fireSource.mute=!audioAllowed||!EffectsEnabled||suspended;}
         public void Initialize(WoolSceneRig rig,bool enabledAudio)
         {

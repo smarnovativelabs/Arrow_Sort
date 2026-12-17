@@ -32,7 +32,7 @@ namespace WoolGame
         {
             if(!DailyTasksUnlocked)return false;
             int before=DailyCredits;if(!DailyTasks.Claim(task))return false;
-            data.dailyChestCollected=false;data.dailyChestCredits+=DailyCredits-before;Save();return true;
+            data.dailyChestCollected=false;data.dailyChestCredits+=DailyCredits-before;Save();WoolGameController.TrackAction("daily_task_claim",new Firebase.Analytics.Parameter("task_id",task));return true;
         }
         public static void RecordDailyWool(int color,float amount)
         {

@@ -256,7 +256,7 @@ namespace WoolGame
             var record=Record(number,false);
             record.rewardClaimedAttempt=record.attempts;record.bonusClaimed=doubled;
             int amount=CompletionReward(number)*(doubled?3:1);
-            RecordDailyCoins(amount);data.coins+=amount;data.collectedCoins+=amount;Save();return true;
+            int before=data.coins;RecordDailyCoins(amount);data.coins+=amount;data.collectedCoins+=amount;Save();TrackCoinChange(before);return true;
         }
         public static bool ClaimCompletionBonus(int number)=>ClaimCompletionReward(number,true);
         public static int CompletionReward(int number)=>number%11==0?200:number%5==0?100:50;
@@ -265,9 +265,14 @@ namespace WoolGame
             var record=Record(number,false);
             return record!=null&&record.rewardClaimedAttempt==record.attempts&&record.bonusClaimed;
         }
+        static void TrackCoinChange(int before)
+        {
+            long delta=(long)data.coins-before;
+            if(delta!=0)WoolGameController.TrackAction(delta>0?"coins_earned":"coins_spent",new Firebase.Analytics.Parameter("amount",Math.Abs(delta)),new Firebase.Analytics.Parameter("balance",data.coins));
+        }
         public static void SetCoins(int amount)
         {
-            EnsureLoaded();RecordDailyCoins(Math.Max(0,amount-data.coins));data.collectedCoins+=Math.Max(0,amount-data.coins);data.coins=Math.Max(0,amount);Save();
+            EnsureLoaded();int before=data.coins;RecordDailyCoins(Math.Max(0,amount-before));data.collectedCoins+=Math.Max(0,amount-before);data.coins=Math.Max(0,amount);Save();TrackCoinChange(before);
         }
         // Called only by an actual award flow; completing a level does not invent cards.
         public static bool AwardCollectible(string id)

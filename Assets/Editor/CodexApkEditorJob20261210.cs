@@ -7,9 +7,9 @@ using UnityEngine;
 [InitializeOnLoad]
 internal static class CodexApkEditorJob20261210
 {
-    private const string Output = @"C:\Users\Muneeb Nazir\Documents\Codex\2026-12-09\whe\outputs\ArrowSort-MobileFix-20261210-112440.apk";
-    private const string Status = @"C:\Users\Muneeb Nazir\Documents\Codex\2026-12-09\whe\work\android-apk\ArrowSort-MobileFix-20261210-112440.status";
-    private const string Trigger = @"C:\Users\Muneeb Nazir\Documents\Codex\2026-12-09\whe\work\android-apk\ArrowSort-MobileFix-20261210-112440.start";
+    private const string Output = "Builds/ArrowSort-MobileFix.apk";
+    private const string Status = "Temp/ArrowSort-MobileFix.status";
+    private const string Trigger = "Temp/ArrowSort-MobileFix.start";
 
     static CodexApkEditorJob20261210()
     {

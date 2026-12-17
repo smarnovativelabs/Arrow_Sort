@@ -26,7 +26,7 @@ namespace WoolGame
         void LimitMessage(bool visible){if(nameLimitMessage){nameLimitMessage.text="Maximum 15 characters allowed";nameLimitMessage.gameObject.SetActive(visible);}}
         char ValidateNameCharacter(string current,int position,char added){if(current.Length>=MaxNameLength){LimitMessage(true);return '\0';}return added;}
         void NameEdited(string value){if(value.Length>MaxNameLength){nameInput.SetTextWithoutNotify(value.Substring(0,MaxNameLength));LimitMessage(true);}else if(value.Length<MaxNameLength)LimitMessage(false);}
-        void SaveDraft(){if(nameInput.text.Length>MaxNameLength){LimitMessage(true);return;}WoolProgress.SetProfile(nameInput.text,draft);if(draftAvatarChosen)WoolProgress.RecordProfileAvatar();editScreen.SetActive(false);mainScreen.SetActive(true);Refresh();changed?.Invoke();}
+        void SaveDraft(){if(nameInput.text.Length>MaxNameLength){LimitMessage(true);return;}WoolProgress.SetProfile(nameInput.text,draft);WoolGameController.TrackAction("profile_save");if(draftAvatarChosen)WoolProgress.RecordProfileAvatar();editScreen.SetActive(false);mainScreen.SetActive(true);Refresh();changed?.Invoke();}
         public CanvasGroup fade;
         int draft;bool draftAvatarChosen;
         public int AvatarSelectionVersion {get;private set;}
@@ -43,10 +43,10 @@ namespace WoolGame
             Wire(save,SaveDraft);
             nameInput.characterLimit=0;nameInput.onValidateInput=ValidateNameCharacter;nameInput.onValueChanged.RemoveListener(NameEdited);nameInput.onValueChanged.AddListener(NameEdited);
             if(namePencil)Wire(namePencil,()=>{nameInput.Select();nameInput.ActivateInputField();});
-            for(int i=0;i<choices.Length;i++){int index=i;Wire(choices[i],()=>{draft=index;draftAvatarChosen=true;AvatarSelectionVersion++;RefreshSelection();});}
+            for(int i=0;i<choices.Length;i++){int index=i;Wire(choices[i],()=>{draft=index;WoolGameController.TrackAction("profile_avatar_select",new Firebase.Analytics.Parameter("choice_id",index));draftAvatarChosen=true;AvatarSelectionVersion++;RefreshSelection();});}
         }
         void OnEnable(){shownAt=Time.unscaledTime;Fit();nextRefresh=0;}
-        public void Show(){WoolProgress.RecordProfileVisit();mainScreen.SetActive(true);editScreen.SetActive(false);gameObject.SetActive(true);transform.SetAsLastSibling();shownAt=Time.unscaledTime;Refresh();Fit();}
+        public void Show(){WoolGameController.TrackAction("profile_open");WoolProgress.RecordProfileVisit();mainScreen.SetActive(true);editScreen.SetActive(false);gameObject.SetActive(true);transform.SetAsLastSibling();shownAt=Time.unscaledTime;Refresh();Fit();}
         public void Refresh()
         {
             nameLabel.text=WoolProgress.PlayerName;levelLabel.text=WoolProgress.CurrentLevel.ToString();portrait.sprite=avatars[WoolProgress.AvatarIndex];
@@ -56,7 +56,7 @@ namespace WoolGame
             values[2].text=WoolProgress.WinningStreak.ToString();values[3].text=WoolProgress.BestStreak.ToString();
             values[4].text=WoolProgress.CompletedCount.ToString();values[5].text=WoolCoinText.Format(WoolProgress.CoinsCollected);
         }
-        void Edit(){draftAvatarChosen=false;draft=WoolProgress.AvatarIndex;var current=WoolProgress.PlayerName==WoolProgress.UserId?"":WoolProgress.PlayerName;nameInput.SetTextWithoutNotify(current.Substring(0,Math.Min(MaxNameLength,current.Length)));LimitMessage(false);if(editorIdLabel)editorIdLabel.text="Player ID: "+WoolProgress.UserId;mainScreen.SetActive(false);editScreen.SetActive(true);RefreshSelection();}
+        void Edit(){WoolGameController.TrackAction("profile_edit_open");draftAvatarChosen=false;draft=WoolProgress.AvatarIndex;var current=WoolProgress.PlayerName==WoolProgress.UserId?"":WoolProgress.PlayerName;nameInput.SetTextWithoutNotify(current.Substring(0,Math.Min(MaxNameLength,current.Length)));LimitMessage(false);if(editorIdLabel)editorIdLabel.text="Player ID: "+WoolProgress.UserId;mainScreen.SetActive(false);editScreen.SetActive(true);RefreshSelection();}
         void RefreshSelection()
         {
             for(int i=0;i<choices.Length;i++){var image=choices[i].GetComponent<Image>();image.color=image.sprite?Color.white:Color.clear;if(selectedLabels[i].transform.parent.name=="Selected ribbon"){selectedLabels[i].gameObject.SetActive(true);selectedLabels[i].transform.parent.gameObject.SetActive(i==draft);}else selectedLabels[i].gameObject.SetActive(i==draft);if(choiceHighlights!=null&&i<choiceHighlights.Length)choiceHighlights[i].SetActive(i==draft);}

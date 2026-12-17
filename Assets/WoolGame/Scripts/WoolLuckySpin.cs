@@ -33,7 +33,7 @@ namespace WoolGame
             walletChanged=onWalletChanged;
             spin.onClick.RemoveAllListeners();spin.onClick.AddListener(Spin);
             close.onClick.RemoveAllListeners();close.onClick.AddListener(()=>gameObject.SetActive(false));
-            info.onClick.RemoveAllListeners();info.onClick.AddListener(()=>resultLabel.text="Daily spins count once a day. Miss a day? Restart.\nBonus spins do not count toward 30 days.");
+            info.onClick.RemoveAllListeners();info.onClick.AddListener(()=>{WoolGameController.TrackAction("spin_info_open");resultLabel.text="Daily spins count once a day. Miss a day? Restart.\nBonus spins do not count toward 30 days.";});
         }
         void OnEnable(){WoolTrustedClock.Ensure();nextRefresh=0;lampPhase=-1;Fit();Refresh();}
         void OnDisable(){StopAllCoroutines();if(pendingSlot>=0){wheel.localRotation=Quaternion.Euler(0,0,PrizeAngle(pendingSlot));walletChanged?.Invoke();pendingSlot=-1;}animating=false;if(close)close.interactable=true;if(spin)spin.transform.localScale=Vector3.one;}

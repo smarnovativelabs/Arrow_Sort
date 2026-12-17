@@ -259,7 +259,7 @@ namespace WoolGame
                 for(int i=0;i<definition.containerPositions.Length;i++){var p=definition.containerPositions[i];definition.containerPositions[i]=new Vector2(p.x*horizontalSpacing,bottom+(p.y-bottom)*rowSpacing);}
             }
             lessonKind=-1;lessonTarget=-1;hud.PointLevelTutorialAt(Vector2.zero,false);hud.HideAbilityGuide();hud.HideAbilityEffect();WoolProgress.GrantAbilityGifts(number);
-            money=WoolProgress.Coins;level=new WoolLevel(definition);total=level.Yarn.Count;for(int c=0;c<displayedCounts.Length;c++)displayedCounts[c]=-99;winBonusClaimed=revived=attemptStarted=newCompletion=false;simultaneousCollectors=0;
+            money=WoolProgress.Coins;level=new WoolLevel(definition);total=level.Yarn.Count;analyticsLevelPercent=0;for(int c=0;c<displayedCounts.Length;c++)displayedCounts[c]=-99;winBonusClaimed=revived=attemptStarted=newCompletion=false;simultaneousCollectors=0;
             if(total>rig.yarn.Length||level.Tiles.Count>rig.vehicles.Length)throw new InvalidOperationException("Level exceeds its authored pool capacity.");
             rig.ResetPool();if(rig.arrowPool)rig.arrowPool.ResetPool();ClearProjectileTargets();ResetContactMoves();hud.ClearVehicleFeedback();world.gameObject.SetActive(true);hud.CloseMenu();
             Array.Clear(active,0,active.Length);yarn.Clear();yarnRenderers.Clear();yarnAmounts.Clear();tileViews.Clear();rig.ApplyEnvironment(definition);BuildPath();
@@ -280,7 +280,7 @@ namespace WoolGame
             headDistance=rig.authoredLayout?0:definition.tutorial?.55f:Mathf.Max(.8f,entryTarget-2.4f);entering=true;
             if(rig.entrancePortal){rig.entrancePortal.gameObject.SetActive(!rig.authoredLayout&&definition.tutorial);rig.entrancePortal.localPosition=OnPath(0)+Vector3.back*.1f;}
             var resume=TutorialCheckpointActive?WoolProgress.TutorialCheckpoint:null;
-            if(ValidTutorialState(resume)){attemptStarted=true;TrackLevel("level_resume");}else BeginAttempt();
+            if(ValidTutorialState(resume)){attemptStarted=true;analyticsLevelPercent=PlayerPrefs.GetString(LevelProgressKey)==AnalyticsAttemptId?PlayerPrefs.GetInt(LevelProgressKey+".Percent"):0;TrackLevel("level_resume","checkpoint");}else BeginAttempt();
             for(int i=0;i<total;i++){yarn.Add(rig.yarn[i]);yarnRenderers.Add(rig.yarn[i].GetComponent<Renderer>());yarnAmounts.Add(1);rig.SetSectionModel(i,level.Yarn[i]);}
             for(int i=0;i<level.Tiles.Count;i++)
             {
@@ -308,6 +308,7 @@ namespace WoolGame
         }
         void Update()
         {
+            TickAnalyticsPlaytime();
             if (!CanPlay) return;
             if(WoolProgress.IsLoaded)money=WoolProgress.Coins;
             bool suspended=paused||transition||removeMode||(hud&&(hud.ModalVisible||hud.AdVisible||hud.AbilityGuideVisible));
@@ -323,7 +324,7 @@ namespace WoolGame
             if(level==null||phase==Phase.Menu)return;rig.FitCamera();
             if(removeMode&&!paused&&!transition&&!hud.ModalVisible&&!hud.AdVisible&&!hud.AbilityGuideVisible){PollVehiclePointer();return;}
             if(phase==Phase.Menu||suspended||ended)return;
-            if(!speedAdUnlocked&&gameplaySpeed==2){speedTrialRemaining-=Time.unscaledDeltaTime;if(speedTrialRemaining<=0){gameplaySpeed=1;hud.SetGameplaySpeed(1);hud.SetSpeedAdRequired(true);}}
+            if(!speedAdUnlocked&&gameplaySpeed==2){speedTrialRemaining-=Time.unscaledDeltaTime;if(speedTrialRemaining<=0){gameplaySpeed=1;TrackSpeedChange();hud.SetGameplaySpeed(1);hud.SetSpeedAdRequired(true);}}
             // Entry retains its authored two-times approach; user speed applies after entry.
             float dt=Mathf.Min(Time.deltaTime,.1f)*(entering?1:gameplaySpeed);elapsed+=dt;
             if(Time.unscaledTime>=nextDailySave){WoolProgress.Flush();nextDailySave=Time.unscaledTime+10;}
@@ -398,7 +399,7 @@ namespace WoolGame
             bool removed=false;
             for(int i=yarn.Count-1;i>=0;i--)if(yarnAmounts[i]<=.00001f)
             {yarn[i].gameObject.SetActive(false);yarn.RemoveAt(i);yarnRenderers.RemoveAt(i);yarnAmounts.RemoveAt(i);level.Yarn.RemoveAt(i);removed=true;}
-            if(removed){hud.Status(level.Number,money,RemainingYarn,total);SaveTutorialState();}
+            if(removed){TrackLevelProgress();hud.Status(level.Number,money,RemainingYarn,total);SaveTutorialState();}
             PositionYarn();UpdateCrossbowCounts();TickFlame(Mathf.Min(Time.deltaTime,.1f));
             float dangerEnd=rig.duckRescue?rig.duckRescue.MotherDistance-rig.duckRescue.approachDistance-.35f:rig.route.Length-1.25f;
             hud.SetDanger(!ended&&!suspended?Mathf.InverseLerp(dangerEnd-5f,dangerEnd,headDistance):0,elapsed);
@@ -447,12 +448,13 @@ namespace WoolGame
         }
         void BlockedVehicle(int index,string message)
         {
-            gameAudio.Play(WoolGameAudio.Cue.Blocked);ShowVehicleTap(index);hud.Hint(message);
+            TrackLevel("gameplay_move_blocked");gameAudio.Play(WoolGameAudio.Cue.Blocked);ShowVehicleTap(index);hud.Hint(message);
             if(rig.authoredLayout&&rig.authoredLayout.vehiclePool)rig.authoredLayout.vehiclePool.ShakeBlocked(index);
         }
         public bool SelectTile(int index)
         {
             if(level==null||index<0||index>=level.Tiles.Count||ended||paused||transition||hud.ModalVisible||hud.AdVisible||hud.AbilityGuideVisible||phase==Phase.Menu)return false;
+            TrackLevel("gameplay_piece_tap");
             if(level.Tiles[index].selected||level.Tiles[index].hidden||(!removeMode&&VehicleIsProbing(index)))return false;
             if(removeMode){RemoveBox(index);return true;}
             if(TutorialGuidance){if(entering||tutorialShotSlot>=0||tutorialFeedbackUntil>0)return false;if(tutorialStep<level.Solution.Count&&index!=level.Solution[tutorialStep]){hud.Hint("Tap the glowing vehicle");return false;}}
@@ -463,15 +465,15 @@ namespace WoolGame
                 if(level.TryGetBlocker(index,out int blocker,out _)&&blocker>=0&&level.Tiles[blocker].probing){BlockedVehicle(index,"Wait for that vehicle to return. Clear its path first.");return false;}
                 // Belt vehicles keep their shake above; stationary vehicles approach
                 // the blocker and return through the existing contact movement.
-                BeginContactMove(index);hud.Hint("Clear the path first");return false;
+                TrackLevel("gameplay_move_blocked");BeginContactMove(index);hud.Hint("Clear the path first");return false;
             }
             var tile=level.Tiles[index];Vector3 direction=tile.direction==WoolDirection.Up?Vector3.up:tile.direction==WoolDirection.Right?Vector3.right:tile.direction==WoolDirection.Down?Vector3.down:Vector3.left;
             direction=Quaternion.Euler(0,0,definition.boardRotation)*direction;
             Physics.SyncTransforms();
             bool left=direction.x<0||(Mathf.Abs(direction.x)<.5f&&tileViews[index].localPosition.x<0);
             int slot=ReserveSide(left);
-            if(slot<0){gameAudio.Play(WoolGameAudio.Cue.Blocked);hud.Hint("Need to unlock more slots. Wait for a matching crossbow to finish.");return false;}
-            BeginAttempt();tile.selected=true;tile.leaving=true;tile.carried=false;tile.transitDirection=tile.direction;
+            if(slot<0){TrackLevel("gameplay_move_blocked");gameAudio.Play(WoolGameAudio.Cue.Blocked);hud.Hint("Need to unlock more slots. Wait for a matching crossbow to finish.");return false;}
+            BeginAttempt();TrackLevel("gameplay_move_success");tile.selected=true;tile.leaving=true;tile.carried=false;tile.transitDirection=tile.direction;
             ShowVehicleTap(index);
             var crossbow=new ActiveCrossbow {index=index,slot=slot,ammo=tile.ammo,initialAmmo=tile.ammo};
             crossbow.start=tileViews[index].localPosition;
@@ -493,7 +495,7 @@ namespace WoolGame
             if(vehicleSources)vehicleSources.NotifySlotAssigned(index,slot);
             var trail=tileViews[index].GetComponent<TrailRenderer>();if(trail)trail.emitting=true;
             phase=Phase.Playing;if(audioEnabled&&rig.departureSound)sound.PlayOneShot(rig.departureSound,.55f);
-            if(TutorialGuidance){tutorialStep++;tutorialShotSlot=slot;tutorialHand.gameObject.SetActive(false);hud.Hint("Watch the colours match!");}SaveTutorialState();return true;
+            if(TutorialGuidance){tutorialStep++;if(level.Number==1&&!automatedInput)TrackTutorial("first_level_gameplay","move_"+tutorialStep);tutorialShotSlot=slot;tutorialHand.gameObject.SetActive(false);hud.Hint("Watch the colours match!");}SaveTutorialState();return true;
         }
         bool SlotOpen(int i)=>(unlockedSlotMask&(1<<i))!=0;
         int ReserveSide(bool left)
@@ -585,12 +587,12 @@ namespace WoolGame
         void OfferBoosterForSlot(int kind,int requestedSlot)
         {
             if(level==null||kind<0||kind>=4||ended||paused||transition||removeMode||phase==Phase.Menu||hud.DifficultyAnnouncementVisible)return;
-            if(!WoolBoosters.Available(kind,level.Number)){hud.Hint(WoolBoosters.Names[kind]+" unlocks at level "+WoolBoosters.UnlockLevels[kind]+".");return;}
+            if(!WoolBoosters.Available(kind,level.Number)){TrackAbility("ability_use_blocked",kind,"locked");hud.Hint(WoolBoosters.Names[kind]+" unlocks at level "+WoolBoosters.UnlockLevels[kind]+".");return;}
             if(TutorialGuidance){hud.Hint("First, learn to rescue the family with the highlighted vehicles.");return;}
-            if(kind==0&&unlockedSlotMask==255){hud.Hint("All eight slots are unlocked.");return;}
-            if(kind==3&&elapsed<amplifyUntil){hud.Hint("Boost is already active.");return;}
-            if(kind==1&&level.Tiles.TrueForAll(tile=>tile.selected)){hud.Hint("All boxes have already left the board.");return;}
-            removeMode=false;paused=true;
+            if(kind==0&&unlockedSlotMask==255){TrackAbility("ability_use_blocked",kind,"all_slots_open");hud.Hint("All eight slots are unlocked.");return;}
+            if(kind==3&&elapsed<amplifyUntil){TrackAbility("ability_use_blocked",kind,"already_active");hud.Hint("Boost is already active.");return;}
+            if(kind==1&&level.Tiles.TrueForAll(tile=>tile.selected)){TrackAbility("ability_use_blocked",kind,"no_target");hud.Hint("All boxes have already left the board.");return;}
+            TrackAbility("ability_open",kind);removeMode=false;paused=true;
             if(kind==0)
             {
                 pendingSlot=requestedSlot;
@@ -604,7 +606,7 @@ namespace WoolGame
             }
             hud.Show(WoolBoosters.Names[kind],(kind==0&&requestedSlot>=4?"Unlock slot "+(pendingSlot+1)+" for this level.":"Add 1 "+WoolBoosters.Names[kind]+" to your abilities for later use.")+"\nWatch a video or use coins.",WoolBoosters.Prices[kind]+" COINS",()=>{if(kind==0&&requestedSlot>=4)ActivateBooster(kind,WoolBoosters.Prices[kind]);else PurchaseStoredAbility(kind);},"WATCH VIDEO",()=>
             {
-                WatchReward(()=>{if(kind==0&&requestedSlot>=4){pendingSlot=requestedSlot;ActivateBooster(0,0);}else StoreRewardedAbility(kind);},()=>{paused=false;hud.Hide();OfferBoosterForSlot(kind,requestedSlot);},WoolBoosters.Prices[kind],WoolBoosters.Names[kind]);
+                WatchReward(()=>{if(kind==0&&requestedSlot>=4){pendingSlot=requestedSlot;ActivateBooster(0,0);}else StoreRewardedAbility(kind,"rewarded_ad");},()=>{paused=false;hud.Hide();OfferBoosterForSlot(kind,requestedSlot);},WoolBoosters.Prices[kind],WoolBoosters.Names[kind]);
                },()=>{paused=false;hud.Hide();});
 
         }
@@ -612,7 +614,7 @@ namespace WoolGame
         {
             if(hud.DifficultyAnnouncementVisible)return;money=WoolProgress.Coins;int cost=WoolBoosters.Prices[kind];
             if(money<cost){hud.ShowGameplayCoinShop(()=>{paused=false;hud.Hide();OfferBooster(kind);});return;}
-            money-=cost;Save();StoreRewardedAbility(kind);hud.Status(level.Number,money,RemainingYarn,total);
+            money-=cost;Save();StoreRewardedAbility(kind,"coins",cost);hud.Status(level.Number,money,RemainingYarn,total);
         }
         void ActivateBooster(int kind,int cost,bool spendUnlockPower=false)
         {
@@ -626,9 +628,9 @@ namespace WoolGame
             if(kind==1)
             {
                 removeMode=true;pendingRemoveCost=cost;pendingRemoveOwned=spendUnlockPower;hud.Hint("Remove any box — tap your choice.");
-                hud.SelectionMode(true,()=>{removeMode=false;pendingRemoveOwned=false;pendingRemoveCost=0;paused=false;hud.HideAbilityGuide();if(lessonKind==1){WoolProgress.SetRemovalLessonTargetPending(false);lessonKind=-1;lessonTarget=-1;}hud.SelectionMode(false,null);hud.Hint("Removal cancelled.");});return;
+                hud.SelectionMode(true,()=>{TrackAbility("ability_target_cancel",1);removeMode=false;pendingRemoveOwned=false;pendingRemoveCost=0;paused=false;hud.HideAbilityGuide();if(lessonKind==1){WoolProgress.SetRemovalLessonTargetPending(false);lessonKind=-1;lessonTarget=-1;}hud.SelectionMode(false,null);hud.Hint("Removal cancelled.");});return;
             }
-            BeginAttempt();money-=cost;Save();gameAudio.PlayAbility(kind);
+            BeginAttempt();money-=cost;Save();if(cost>0)TrackAbility("ability_claim",kind,"coins",cost);TrackAbility("ability_use",kind,cost>0?"coins":spendUnlockPower?"inventory":"rewarded_ad",cost);gameAudio.PlayAbility(kind);
             if(kind==0)challengeSupportCompleted=true;
             int effectSlot=pendingSlot;
             if(kind==0){WoolProgress.RecordDailyUnlock();unlockedSlotMask|=1<<pendingSlot;pendingSlot=-1;UpdateCrossbowCounts();hud.Hint("A new crossbow slot is ready.");}
@@ -645,6 +647,7 @@ namespace WoolGame
             float available=0;for(int i=0;i<level.Yarn.Count;i++)if(level.Yarn[i]==level.Tiles[index].color)available+=yarnAmounts[i];if(available+.0001f<level.Tiles[index].ammo)return;
             if(pendingRemoveOwned)WoolProgress.UseAbility(1);pendingRemoveOwned=false;hud.RefreshAbilityInventory();
             contactMoves[index]=null;level.Tiles[index].probing=false;
+            TrackAbility("ability_target_select",1);TrackAbility("ability_use",1,"inventory",pendingRemoveCost);
             WoolProgress.RecordDailyAbility(1);BeginAttempt();money-=pendingRemoveCost;pendingRemoveCost=0;removeMode=false;Save();gameAudio.PlayAbility(1);
             hud.SelectionMode(false,null);CompleteAbilityLesson(1);StartCoroutine(RemoveVehicleEffect(index));
         }
@@ -657,14 +660,15 @@ namespace WoolGame
             for(int i=0;i<yarn.Count;i++)rig.ColorSection(yarn[i],level.Yarn[i]);
             PositionYarn();
         }
+        void TrackSpeedChange()=>TrackAction("gameplay_speed_change",new Firebase.Analytics.Parameter("multiplier",gameplaySpeed));
         void ToggleGameplaySpeed()
         {
             if(level==null||ended||paused||transition||phase==Phase.Menu)return;
-                        if(speedAdUnlocked){gameplaySpeed=gameplaySpeed==1?2:1;hud.SetGameplaySpeed(gameplaySpeed);return;}
-            if(gameplaySpeed==2){gameplaySpeed=1;speedTrialRemaining=0;hud.SetSpeedTrialCountdown(0,false);hud.SetGameplaySpeed(1);hud.SetSpeedAdRequired(true);return;}
-            if(!speedTrialUsed){speedTrialUsed=true;speedTrialRemaining=300;gameplaySpeed=2;hud.SetGameplaySpeed(2);return;}
+                        if(speedAdUnlocked){gameplaySpeed=gameplaySpeed==1?2:1;TrackSpeedChange();hud.SetGameplaySpeed(gameplaySpeed);return;}
+            if(gameplaySpeed==2){gameplaySpeed=1;TrackSpeedChange();speedTrialRemaining=0;hud.SetSpeedTrialCountdown(0,false);hud.SetGameplaySpeed(1);hud.SetSpeedAdRequired(true);return;}
+            if(!speedTrialUsed){speedTrialUsed=true;speedTrialRemaining=300;gameplaySpeed=2;TrackSpeedChange();hud.SetGameplaySpeed(2);return;}
             transition=true;
-            WoolServices.EnsureAds().ShowRewardedVideo(message=>{if(!this)return;transition=false;speedAdUnlocked=true;hud.SetSpeedUnlocked(true);gameplaySpeed=2;hud.SetSpeedAdRequired(false);hud.SetGameplaySpeed(2);},message=>{if(!this)return;transition=false;hud.Hint("Watch the full ad to unlock speed switching");},message=>{if(!this)return;transition=false;hud.Hint("Ad unavailable. Please try again later");});
+            ShowTrackedReward(message=>{if(!this)return;transition=false;speedAdUnlocked=true;hud.SetSpeedUnlocked(true);gameplaySpeed=2;TrackSpeedChange();hud.SetSpeedAdRequired(false);hud.SetGameplaySpeed(2);},message=>{if(!this)return;transition=false;hud.Hint("Watch the full ad to unlock speed switching");},message=>{if(!this)return;transition=false;hud.Hint("Ad unavailable. Please try again later");},"gameplay_speed");
         }
         void TogglePause(){if(ended||transition)return;paused=true;hud.ShowAudioSettings(()=>{paused=false;hud.Hide();},OpenHome);}
         void RequestRestart(){if(transition)return;paused=true;hud.Show("TRY A NEW APPROACH?","Restart this level with all your crossbows restored.","RESTART LEVEL",()=>{if(attemptStarted)WoolProgress.MarkFailed(level.Number);RestartCurrentLevel();},"KEEP PLAYING",()=>{paused=false;hud.Hide();});}
@@ -672,7 +676,9 @@ namespace WoolGame
         {
             if(ended)return;ended=true;phase=Phase.Won;rig.SetDragonAnimation(0);hud.SetDanger(0,0);if(flame)flame.ResetBreath();
 
-            TrackLevel("level_complete");newCompletion=WoolProgress.CompleteLevel(level.Number);money=WoolProgress.Coins;
+            TrackLevelProgress(true);
+            if(level.Number==1&&WoolProgress.OnboardingStep==WoolOnboardingStep.Gameplay&&!automatedInput)TrackTutorial("first_level_gameplay","level_complete",true);
+            TrackLevel("level_complete");if(rig.duckRescue)TrackLevel("duck_rescue_complete");newCompletion=WoolProgress.CompleteLevel(level.Number);money=WoolProgress.Coins;
             var checkpoint=WoolProgress.TutorialCheckpoint;if(checkpoint!=null&&checkpoint.level==level.Number)WoolProgress.ClearTutorialCheckpoint();
             winRewardGranted=WoolProgress.CanClaimCompletionReward(level.Number);
             winBonusClaimed=WoolProgress.HasClaimedCompletionBonus(level.Number);
@@ -705,7 +711,7 @@ namespace WoolGame
                 transition=true;
                 int collected=WoolProgress.ClaimCompletionReward(level.Number)?WoolProgress.CompletionReward(level.Number):0;
                 money=WoolProgress.Coins;
-                if(collected>0)gameAudio.Play(WoolGameAudio.Cue.Coin);
+                if(collected>0){TrackAction("level_reward_claim",new Firebase.Analytics.Parameter("level_number",level.Number),new Firebase.Analytics.Parameter("amount",collected));gameAudio.Play(WoolGameAudio.Cue.Coin);}
                 hud.FlyWinCoins(collected,WoolProgress.Coins,()=>{transition=false;destination();});
             };
             hud.ShowLevelComplete(earned,money,earned>0,
@@ -714,6 +720,7 @@ namespace WoolGame
                     if(transition||!WoolProgress.CanClaimCompletionReward(level.Number))return;
                     WatchReward(()=>{
                         if(WoolProgress.ClaimCompletionBonus(level.Number)){
+                            TrackAction("level_reward_claim",new Firebase.Analytics.Parameter("level_number",level.Number),new Firebase.Analytics.Parameter("amount",earned*3),new Firebase.Analytics.Parameter("method","rewarded_ad"));
                             winBonusClaimed=true;money=WoolProgress.Coins;transition=true;
                             gameAudio.Play(WoolGameAudio.Cue.Coin);
                             hud.Status(level.Number,money,RemainingYarn,total);
@@ -726,7 +733,7 @@ namespace WoolGame
         {
             if(transition)return;
             // WATCH is already the player's consent. Go straight to MAX and keep the current page.
-            WatchReward(()=>{money=(int)Math.Min(int.MaxValue,(long)WoolProgress.Coins+50);Save();gameAudio.Play(WoolGameAudio.Cue.Coin);hud.ShowCoinOptions();},()=>{hud.Hide();hud.ShowCoinOptions();});
+            WatchReward(()=>{money=(int)Math.Min(int.MaxValue,(long)WoolProgress.Coins+50);Save();gameAudio.Play(WoolGameAudio.Cue.Coin);hud.ShowCoinOptions();},()=>{hud.Hide();hud.ShowCoinOptions();},50,"free_coins");
         }
         void Lose(string reason)
         {
@@ -831,19 +838,19 @@ namespace WoolGame
                 money=WoolProgress.Coins;
                 if(money<WoolLosePresentation.ClearCost){hud.ShowGameplayCoinShop(()=>ShowDefeat(reason));return;}
                 money-=WoolLosePresentation.ClearCost;Save();
-                BeginAnimatedRevive();
+                TrackLevel("level_continue_select","coins");BeginAnimatedRevive("coins");
             });
             hud.ShowLose(!revived,()=>{
                 if(transition||revived)return;
-                WatchReward(BeginAnimatedRevive,null,WoolLosePresentation.ClearCost,"Continue");
+                TrackLevel("level_continue_select","rewarded_ad");WatchReward(()=>BeginAnimatedRevive("rewarded_ad"),null,WoolLosePresentation.ClearCost,"Continue");
             },()=>{if(transition)return;TrackLevel("level_retry");LoadLevel(level.Number);},OpenHome);
         }
-        void BeginAnimatedRevive()
+        void BeginAnimatedRevive(string method)
         {
             if(transition||revived||phase!=Phase.Lost)return;
-            transition=true;hud.Hide();StartCoroutine(AnimateRevive());
+            transition=true;hud.Hide();StartCoroutine(AnimateRevive(method));
         }
-        IEnumerator AnimateRevive()
+        IEnumerator AnimateRevive(string method)
         {
             if(rig.duckRescue)rig.duckRescue.RestoreLastSafePoint();
             float retreat=Mathf.Min(defeatDistance,entryTarget+2.4f);if(rig.duckRescue)retreat=Mathf.Min(retreat,rig.duckRescue.MotherDistance-rig.duckRescue.approachDistance-1);
@@ -857,11 +864,12 @@ namespace WoolGame
                 yield return null;
             }
             headDistance=retreat;PositionYarn();
-            ResumeAfterDefeat();
+            ResumeAfterDefeat(method);
         }
-        void ResumeAfterDefeat()
+        void ResumeAfterDefeat(string method)
         {
             if(revived||phase!=Phase.Lost)return;
+            TrackLevel("level_resume",method);
             StopAllCoroutines();
             if(rig.arrowPool)rig.arrowPool.ResetPool();
             ClearProjectileTargets();
@@ -894,15 +902,14 @@ namespace WoolGame
             if(flame)flame.ResetBreath();hud.SetDanger(0,0);
             rig.kitten.localScale=kittenScale;rig.kitten.gameObject.SetActive(true);
             if(rig.duckRescue)rig.kitten.gameObject.SetActive(false);
-            tutorialShotSlot=-1;tutorialFeedbackUntil=0;SyncYarnViews();UpdateCrossbowCounts();UpdateGrid();hud.Hide();hud.SelectionMode(false,null);UpdateTutorial();
+            tutorialShotSlot=-1;tutorialFeedbackUntil=0;SyncYarnViews();TrackLevelProgress();UpdateCrossbowCounts();UpdateGrid();hud.Hide();hud.SelectionMode(false,null);UpdateTutorial();
             hud.Status(level.Number,money,RemainingYarn,total);gameAudio.Play(WoolGameAudio.Cue.Booster);
             if(RemainingYarn==0)Win();
         }
         void WatchReward(Action earned,Action returnToOffer=null,int rewardCoinValue=50,string rewardPurpose="reward",bool allowChallengeFallback=true)
         {
             transition=true;bool settled=false,challengeFallback=false;
-            var ads=WoolServices.EnsureAds();
-            ads.ShowRewardedVideo(message=>
+            ShowTrackedReward(message=>
             {
                 if(!this||settled)return;settled=true;transition=false;earned();
             },message=>
@@ -919,13 +926,13 @@ namespace WoolGame
                 hud.Status(level==null?WoolProgress.CurrentLevel:level.Number,money,RemainingYarn,total);
                 string fallbackMessage=coins>0?"Here are "+coins+" coins (30% of the "+rewardPurpose+" value).\nFree rewards left today: "+WoolProgress.UnavailableAdRewardsRemaining+" / "+WoolProgress.UnavailableAdDailyLimit:"Today's 3 free no-video rewards are used.\nCome back tomorrow or try a video later.";
                 hud.Show(coins>0?"NO VIDEO AVAILABLE":"VIDEO UNAVAILABLE",fallbackMessage,coins>0?"COLLECT":"OK",BackToRewardOffer);
-            });
+            },rewardPurpose);
             void BackToRewardOffer(){if(challengeFallback){paused=false;hud.Hide();hud.Hint("No video available. Keep playing this challenge.");}else if(returnToOffer!=null)returnToOffer();else if(phase==Phase.Won)ShowWinReward();else if(phase==Phase.Lost)ShowDefeat("Try again or continue.");else hud.Hide();}
         }
         void PlayDuckCaught(){gameAudio.Play(WoolGameAudio.Cue.DuckQuack);}
         void Save(){WoolProgress.SetCoins(money);}
-        void OnApplicationPause(bool suspended){if(suspended&&WoolProgress.IsLoaded){SaveTutorialState();WoolProgress.Flush();}}
-        void OnApplicationQuit(){if(WoolProgress.IsLoaded){SaveTutorialState();WoolProgress.Flush();}}
+        void OnApplicationPause(bool suspended){analyticsSuspended=suspended;if(suspended)SaveAnalyticsPlaytime(true);if(suspended&&WoolProgress.IsLoaded){SaveTutorialState();WoolProgress.Flush();}}
+        void OnApplicationQuit(){SaveAnalyticsPlaytime(true);if(WoolProgress.IsLoaded){SaveTutorialState();WoolProgress.Flush();}}
         void OnDestroy()
         {
             if(rig&&rig.duckRescue)rig.duckRescue.DuckCaught-=PlayDuckCaught;

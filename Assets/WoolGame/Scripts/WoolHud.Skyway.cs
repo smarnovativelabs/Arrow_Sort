@@ -6,7 +6,7 @@ namespace WoolGame
     {
         [SerializeField] WoolSkywayMap skywayMap;
         public Sprite SkywayPanelSprite=>rounded;
-        public void OpenSkywayLevel(int number){if(WoolProgress.IsUnlocked(number))LevelSelected?.Invoke(number);}
+        public void OpenSkywayLevel(int number){if(WoolProgress.IsUnlocked(number)){WoolGameController.TrackAction("map_level_select",new Firebase.Analytics.Parameter("level_number",number));LevelSelected?.Invoke(number);}}
         public void SkywayHome()=>Navigate(2);
         public void SkywayShop()=>ShowShop();
         void ShowSkywayMap()

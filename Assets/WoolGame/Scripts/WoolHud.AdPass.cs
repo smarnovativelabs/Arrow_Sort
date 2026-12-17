@@ -15,6 +15,7 @@ namespace WoolGame
         }
         public void ShowAdPassOffer()
         {
+            WoolGameController.TrackAction("offer_open",new Firebase.Analytics.Parameter("offer_id","ad_pass"));
             if(!adPassOffer)return;
             CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);
             adPassOffer.Show();

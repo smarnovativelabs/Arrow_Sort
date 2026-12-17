@@ -252,7 +252,7 @@ namespace WoolGame
         {
             int target=(paging?requestedPageStart:pageStart)+direction*Stops.Length;
             if(travelling&&!paging||target<1||target>WoolProgress.TotalLevels)return;
-            requestedPageStart=target;paging=true;
+            WoolGameController.TrackAction("map_page_change",new Firebase.Analytics.Parameter("first_level",target));requestedPageStart=target;paging=true;
             if(transition!=null)StopCoroutine(transition);
             RefreshPageButtons();transition=StartCoroutine(PageTransition(target));
         }

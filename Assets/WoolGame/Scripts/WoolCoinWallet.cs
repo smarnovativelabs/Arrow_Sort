@@ -66,7 +66,7 @@ public sealed partial class WoolHud {
  bool walletPriorModal,walletPriorHeader,walletPriorFooter,walletPriorUtility,walletPriorHint;
  void ShowWalletShop(){
   if(walletShopOpen)return;
-  if(menu.activeSelf){CloseEngagement();Hide();ShowShop();var shop=shopPage.GetComponent<WoolShopView>();if(shop)shop.FocusCoinPacks();return;}
+  if(menu.activeSelf){CloseEngagement();Hide();ShowShop();var shop=shopPage.GetComponent<WoolShopView>();if(shop){WoolGameController.TrackAction("shop_tab_select",new Firebase.Analytics.Parameter("tab_id","coins"));shop.FocusCoinPacks();}return;}
   ShowGameplayCoinShop();
  }
  public void ShowGameplayCoinShop(System.Action onReturn=null){
@@ -88,7 +88,7 @@ public sealed partial class WoolHud {
   float scale=GetComponent<Canvas>().scaleFactor;var area=CurrentSafeArea;
   rt.anchoredPosition=new Vector2(64+area.xMin/Mathf.Max(.01f,scale),-64-(Screen.height-area.yMax)/Mathf.Max(.01f,scale));
   walletShopBack.gameObject.SetActive(true);walletShopBack.transform.parent.SetAsLastSibling();
-  var view=shopPage.GetComponent<WoolShopView>();if(view)view.FocusCoinPacks();
+  var view=shopPage.GetComponent<WoolShopView>();if(view){WoolGameController.TrackAction("shop_tab_select",new Firebase.Analytics.Parameter("tab_id","coins"));view.FocusCoinPacks();}
  }
  public void CloseGameplayCoinShop(){
   if(!walletShopOpen)return;

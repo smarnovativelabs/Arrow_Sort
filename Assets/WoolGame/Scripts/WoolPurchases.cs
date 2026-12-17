@@ -50,11 +50,13 @@ namespace WoolGame
         public bool CanBuy(string id){return Ready&&!busy&&!WoolProgress.OwnsProduct(id)&&store.GetProductById(id)?.availableToPurchase==true;}
         public void Buy(string id)
         {
+            TrackPurchase("shop_product_tap",id);
             if(PurchasesBlockedByPreview){Tell("PURCHASE UNAVAILABLE","Purchases are disabled during a level preview.");return;}
-            if(!CanBuy(id)){Initialize();Tell("STORE UNAVAILABLE","This item is unavailable right now. Please try again later.");return;}
+            if(!CanBuy(id)){TrackPurchase("shop_purchase_fail",id);Initialize();Tell("STORE UNAVAILABLE","This item is unavailable right now. Please try again later.");return;}
             busy=true;buying=id;
-            try{store.PurchaseProduct(id);}catch(Exception){busy=false;buying=null;Tell("PURCHASE UNAVAILABLE","The store could not open. Please try again.");}
+            try{TrackPurchase("shop_purchase_start",id);store.PurchaseProduct(id);}catch(Exception){TrackPurchase("shop_purchase_fail",id);busy=false;buying=null;Tell("PURCHASE UNAVAILABLE","The store could not open. Please try again.");}
         }
+        static void TrackPurchase(string name,string id)=>WoolGameController.TrackAction(name,new Firebase.Analytics.Parameter("product_id",id??"unknown"));
         public void Restore()
         {
             if(PurchasesBlockedByPreview||!Ready){Initialize();Tell("STORE UNAVAILABLE","The store is unavailable right now. Please try again later.");return;}
@@ -101,14 +103,14 @@ namespace WoolGame
                 store.ConfirmPurchase(order);
             }catch(Exception e){busy=false;buying=null;Debug.LogWarning("Purchase left pending: "+e);Tell("PURCHASE PENDING","Your purchase could not be verified yet. Reopen the game to retry. No unverified reward was granted.");}
         }
-        void Confirmed(Order order){if(order is FailedOrder failed){Failed(failed);return;}bool notify=buying!=null;busy=false;buying=null;ApplyNoAds();if(notify){
+        void Confirmed(Order order){if(order is FailedOrder failed){Failed(failed);return;}bool notify=buying!=null;if(notify)TrackPurchase("shop_purchase_success",buying);busy=false;buying=null;ApplyNoAds();if(notify){
 #if UNITY_EDITOR
             Tell("TEST PURCHASE COMPLETE","Editor Fake Store: test items added. No real payment was made.");
 #else
             Tell("PURCHASE COMPLETE","Your items have been added. Thank you!");
 #endif
             }}
-        void Failed(FailedOrder failure){busy=false;buying=null;Tell("PURCHASE NOT COMPLETED","The purchase was cancelled or could not be completed. No items were granted.");}
+        void Failed(FailedOrder failure){if(buying!=null)TrackPurchase(failure.FailureReason==PurchaseFailureReason.UserCancelled?"shop_purchase_cancel":"shop_purchase_fail",buying);busy=false;buying=null;Tell("PURCHASE NOT COMPLETED","The purchase was cancelled or could not be completed. No items were granted.");}
         void Deferred(DeferredOrder order){busy=false;buying=null;Tell("PURCHASE AWAITING APPROVAL","Your purchase is awaiting store approval. Items will arrive after approval.");}
         void PurchasesFetched(Orders orders)
         {

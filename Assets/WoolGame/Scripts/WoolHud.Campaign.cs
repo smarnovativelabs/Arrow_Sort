@@ -32,7 +32,7 @@ namespace WoolGame
         {
             if(mapNodes!=null)for(int i=0;i<mapNodes.Length;i++)
             {
-                int index=i;mapNodes[i].onClick.RemoveAllListeners();mapNodes[i].onClick.AddListener(()=>{int number=mapStart+index;if(WoolProgress.IsUnlocked(number))LevelSelected?.Invoke(number);});
+                int index=i;mapNodes[i].onClick.RemoveAllListeners();mapNodes[i].onClick.AddListener(()=>{int number=mapStart+index;if(WoolProgress.IsUnlocked(number)){WoolGameController.TrackAction("map_level_select",new Firebase.Analytics.Parameter("level_number",number));LevelSelected?.Invoke(number);}});
             }
             var nav=menu.transform.Find("Bottom navigation");if(nav)
             {
@@ -42,6 +42,7 @@ namespace WoolGame
         void BindNav(Transform root,string name,Action callback){var t=root.Find(name);if(!t)return;var b=t.GetComponent<Button>();b.onClick.RemoveAllListeners();b.onClick.AddListener(()=>{DismissHomeLevelTwoHint();callback();});}
         public void ShowMap()
         {
+            if(skywayMap||mapPage)WoolGameController.TrackAction("map_open");
             if(skywayMap){ShowSkywayMap();return;}
             if(!mapPage)return;CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);
             homePage.gameObject.SetActive(false);shopPage.gameObject.SetActive(false);mapPage.gameObject.SetActive(true);mapStart=((WoolProgress.CurrentLevel-1)/mapNodes.Length)*mapNodes.Length+1;EnsureMapPaging();RefreshMap();Canvas.ForceUpdateCanvases();FitMapViewport();
@@ -146,7 +147,7 @@ namespace WoolGame
             var origin=mapContent.anchoredPosition;
             departingMap=Instantiate(mapContent,mapContent.parent);departingMap.name="Departing map panel";
             foreach(var graphic in departingMap.GetComponentsInChildren<Graphic>())graphic.raycastTarget=false;
-            mapStart=target;RefreshMap();
+            mapStart=target;WoolGameController.TrackAction("map_page_change",new Firebase.Analytics.Parameter("first_level",target));RefreshMap();
             float width=mapScroll.viewport.rect.width;
             float elapsed=0;
             while(elapsed<.38f&&mapPage.gameObject.activeInHierarchy)

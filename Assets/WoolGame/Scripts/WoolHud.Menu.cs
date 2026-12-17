@@ -98,17 +98,17 @@ namespace WoolGame
             Label("Name",ribbon,title,28,new Vector2(350,80),new Vector2(-120,0),Color.white);
             MenuButton("Purchase",ribbon,price,new Vector2(216,68),new Vector2(189,0),()=>Show("STORE UNAVAILABLE","Purchases are currently unavailable.\nNo payment has been taken.","BACK TO SHOP",Hide),WoolArt.Hex("58C500"));
         }
-        void Navigate(int index){CloseEngagement();if(index==0)ShowShop();else if(index==2){if(mapPage)mapPage.gameObject.SetActive(false);if(profilePanel)profilePanel.SetActive(false);homePage.gameObject.SetActive(true);shopPage.gameObject.SetActive(false);if(cardsPage)cardsPage.gameObject.SetActive(false);SelectTab("Home");}else if(index==4)ShowMap();}
+        void Navigate(int index,bool trackHome=true){CloseEngagement();if(index==0)ShowShop();else if(index==2){if(trackHome&&!homePage.gameObject.activeInHierarchy)WoolGameController.TrackAction("home_open",new Firebase.Analytics.Parameter("highest_level",WoolProgress.CurrentLevel));if(mapPage)mapPage.gameObject.SetActive(false);if(profilePanel)profilePanel.SetActive(false);homePage.gameObject.SetActive(true);shopPage.gameObject.SetActive(false);if(cardsPage)cardsPage.gameObject.SetActive(false);SelectTab("Home");}else if(index==4)ShowMap();}
         public void Home(int stage,int balance)
         {
             ResetWalletShop();ClearCompactGameplayFrame();
             Tutorial(false);meter.gameObject.SetActive(false);progress.gameObject.SetActive(false);
             header.gameObject.SetActive(false);footer.gameObject.SetActive(false);hint.gameObject.SetActive(false);if(bannerArea)bannerArea.gameObject.SetActive(false);
             unlockedLevel=WoolProgress.CurrentLevel;menu.SetActive(true);homeLevel.text="Level "+unlockedLevel;homeCoins.text=shopCoins.text=WoolCoinText.Format(balance);
-            if(homeLock)homeLock.gameObject.SetActive(false);RefreshDifficulty(unlockedLevel);Navigate(2);ShowHomeLevelTwoHint();
+            if(homeLock)homeLock.gameObject.SetActive(false);RefreshDifficulty(unlockedLevel);Navigate(2,false);ShowHomeLevelTwoHint();
         }
         public void CloseMenu(){DismissHomeLevelTwoHint();ResetWalletShop();safe.gameObject.SetActive(true);CloseEngagement();menu.SetActive(false);if(profilePanel)profilePanel.SetActive(false);header.gameObject.SetActive(true);footer.gameObject.SetActive(true);hint.gameObject.SetActive(false);if(bannerArea)bannerArea.gameObject.SetActive(false);}
-        public void ShowShop(){SetDanger(requestedDangerIntensity,requestedDangerTime);CloseEngagement();if(mapPage)mapPage.gameObject.SetActive(false);if(profilePanel)profilePanel.SetActive(false);homePage.gameObject.SetActive(false);if(cardsPage)cardsPage.gameObject.SetActive(false);shopPage.gameObject.SetActive(true);SelectTab("Shop");}
+        public void ShowShop(){if(!shopPage.gameObject.activeSelf)WoolGameController.TrackAction("shop_open");SetDanger(requestedDangerIntensity,requestedDangerTime);CloseEngagement();if(mapPage)mapPage.gameObject.SetActive(false);if(profilePanel)profilePanel.SetActive(false);homePage.gameObject.SetActive(false);if(cardsPage)cardsPage.gameObject.SetActive(false);shopPage.gameObject.SetActive(true);SelectTab("Shop");}
         void ShowCards()
         {
             homePage.gameObject.SetActive(false);shopPage.gameObject.SetActive(false);cardsPage.gameObject.SetActive(true);

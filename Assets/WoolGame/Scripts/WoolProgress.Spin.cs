@@ -45,8 +45,10 @@ namespace WoolGame
             if(!LuckySpinUnlocked||!WoolTrustedClock.Ready)return -1;
             var state=SpinState;int slot=state.Spin(WoolTrustedClock.UnixNow,UnityEngine.Random.Range(1,8));
             if(slot<0)return -1;
+            int before=data.coins;WoolGameController.TrackAction("spin_start");
             if(OnboardingStep==WoolOnboardingStep.Spin)data.onboardingSpinTaken=true;
-            RecordDailyCoins(state.lastCoins);data.coins+=state.lastCoins;data.collectedCoins+=state.lastCoins;data.noAdsUntilUnix=state.noAdsUntil;Save();
+            RecordDailyCoins(state.lastCoins);data.coins+=state.lastCoins;data.collectedCoins+=state.lastCoins;data.noAdsUntilUnix=state.noAdsUntil;Save();TrackCoinChange(before);
+            WoolGameController.TrackAction("spin_reward_granted",new Firebase.Analytics.Parameter("coins",state.lastCoins),new Firebase.Analytics.Parameter("reward_slot",slot));
             if(slot==0&&AdsMediation.AdsMediationManager.instance)AdsMediation.AdsMediationManager.instance.RemoveBannerAd();
             return slot;
         }

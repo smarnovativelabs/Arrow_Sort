@@ -50,7 +50,7 @@ namespace WoolGame
         {
             if(!WoolProgress.DailyTasksUnlocked)return;
             CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);if(!dailyPanel)return;
-            dailyPanel.SetActive(true);dailyPanel.transform.SetAsLastSibling();FitAuthoredPanels();RefreshDaily();
+            WoolGameController.TrackAction("daily_tasks_open");dailyPanel.SetActive(true);dailyPanel.transform.SetAsLastSibling();FitAuthoredPanels();RefreshDaily();
         }
         void RefreshDaily()
         {
@@ -66,7 +66,7 @@ namespace WoolGame
         public void ShowDailySpin()
         {
             if(!WoolProgress.LuckySpinUnlocked)return;
-            WoolProgress.RecordDailySpinOpened();
+            WoolGameController.TrackAction("spin_open");WoolProgress.RecordDailySpinOpened();
             if(luckySpin){CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);luckySpin.Show();return;}
             CloseEngagement();Hide();if(profilePanel)profilePanel.SetActive(false);if(!spinPanel)return;
             spinPanel.SetActive(true);spinPanel.transform.SetAsLastSibling();FitAuthoredPanels();RefreshSpin();

@@ -42,7 +42,7 @@ public sealed class WoolShopView:MonoBehaviour {
 }
 public static partial class WoolProgress {
  public static bool CanClaimShopDailyGift{get{EnsureLoaded();return string.CompareOrdinal(data.lastShopGiftDay,TaskDay)<0;}}
- public static bool ClaimShopDailyGift(){EnsureLoaded();if(!CanClaimShopDailyGift||data.coins>int.MaxValue-50)return false;data.lastShopGiftDay=TaskDay;RecordDailyCoins(50);data.coins+=50;data.collectedCoins+=50;Save();return true;}
+ public static bool ClaimShopDailyGift(){EnsureLoaded();if(!CanClaimShopDailyGift||data.coins>int.MaxValue-50)return false;data.lastShopGiftDay=TaskDay;int before=data.coins;RecordDailyCoins(50);data.coins+=50;data.collectedCoins+=50;Save();TrackCoinChange(before);WoolGameController.TrackAction("shop_daily_gift_claim");return true;}
 }
 public sealed partial class WoolHud {
  public void ShopPurchaseUnavailable(){Show("STORE UNAVAILABLE","Purchases are currently unavailable.\nNo payment has been taken.","BACK TO SHOP",Hide);}

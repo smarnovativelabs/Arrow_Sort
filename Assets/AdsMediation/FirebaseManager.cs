@@ -52,13 +52,25 @@ public sealed class FirebaseManager : MonoBehaviour
 
                 try
                 {
+                    var app = FirebaseApp.DefaultInstance;
+                    if (string.IsNullOrEmpty(app.Options.AppId))
+                    {
+                        MarkUnavailable("Missing Firebase App ID.");
+                        return;
+                    }
                     isInitialized = true;
+                    Debug.Log("Arrow Sort Firebase Analytics initialized.");
                     while (pendingJourney.Count != 0)
                     {
                         var item = pendingJourney.Dequeue();
-                        FirebaseAnalytics.LogEvent(item.name, item.parameters);
+                        SendEvent(item.name, item.parameters);
                     }
-                    Remoteconfig.instance?.InitializeRemoteConfig();
+                    // Optional Remote Config must not disable Analytics if its SDK is unavailable.
+                    if (Remoteconfig.instance)
+                    {
+                        try { Remoteconfig.instance.InitializeRemoteConfig(); }
+                        catch (Exception error) { Debug.LogWarning("Remote Config unavailable: " + error.Message); }
+                    }
                 }
                 catch (Exception error)
                 {
@@ -83,14 +95,20 @@ public sealed class FirebaseManager : MonoBehaviour
     public bool GetFirebaseResponse()=>!pending;
     public void CallFirebasEvent(string eventName)
     {
-        if(!isInitialized||string.IsNullOrEmpty(eventName))return;
-        Firebase.Analytics.FirebaseAnalytics.LogEvent(eventName.Length>40?eventName.Substring(0,40):eventName);
+        if (!string.IsNullOrEmpty(eventName)) TrackJourney(eventName);
+    }
+
+    private static void SendEvent(string name, Parameter[] parameters)
+    {
+        try { FirebaseAnalytics.LogEvent(name, parameters); }
+        catch (Exception error) { Debug.LogWarning("Firebase event failed: " + name + " (" + error.GetType().Name + ")"); }
     }
     public void TrackJourney(string name, params Parameter[] parameters)
     {
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
-        if (unavailable) return;
-        if (isInitialized) FirebaseAnalytics.LogEvent(name, parameters);
+        if (unavailable || string.IsNullOrEmpty(name)) return;
+        if (name.Length > 40) name = name.Substring(0, 40);
+        if (isInitialized) SendEvent(name, parameters);
         else
         {
             if (pendingJourney.Count == 64) pendingJourney.Dequeue();
@@ -100,6 +118,6 @@ public sealed class FirebaseManager : MonoBehaviour
     }
 
     public void CallAdImpressionEvent(string name,Firebase.Analytics.Parameter[] parameters)
-    {if(isInitialized)Firebase.Analytics.FirebaseAnalytics.LogEvent(name,parameters);}
+    => TrackJourney(name, parameters);
     void OnDestroy(){if(instance==this)instance=null;}
 }

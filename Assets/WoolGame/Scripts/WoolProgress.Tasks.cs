@@ -21,12 +21,12 @@ namespace WoolGame
         public static bool ClaimDailyGift(int gift)
         {
             if(!DailyTasksUnlocked||!DailyTasks.ClaimGift(gift))return false;
-            int amount=WoolDailyTaskState.GiftCoins[gift];RecordDailyCoins(amount);data.coins+=amount;data.collectedCoins+=amount;Save();return true;
+            int before=data.coins;int amount=WoolDailyTaskState.GiftCoins[gift];RecordDailyCoins(amount);data.coins+=amount;data.collectedCoins+=amount;Save();TrackCoinChange(before);WoolGameController.TrackAction("daily_reward_claim",new Firebase.Analytics.Parameter("gift_id",gift));return true;
         }
         public static bool ClaimDailyChest()
         {
             if(!DailyTasksUnlocked||DailyChestCredits<700)return false;
-            data.dailyChestCredits-=700;data.dailyChestCollected=true;RecordDailyCoins(500);data.coins+=500;data.collectedCoins+=500;Save();return true;
+            int before=data.coins;data.dailyChestCredits-=700;data.dailyChestCollected=true;RecordDailyCoins(500);data.coins+=500;data.collectedCoins+=500;Save();TrackCoinChange(before);WoolGameController.TrackAction("daily_chest_claim");return true;
         }
         public static void RecordDailyCoins(int amount){if(DailyTasksUnlocked&&amount>0)DailyTasks.coins=(int)Math.Min(500L,(long)DailyTasks.coins+amount);}
         public static void RecordDailyUnlock(){RecordDailyAbility(0);}

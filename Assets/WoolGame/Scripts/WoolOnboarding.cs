@@ -140,6 +140,11 @@ namespace WoolGame
         void FinishIntroHome(){if(Step!=WoolOnboardingStep.Complete)FirebaseManager.instance?.TrackJourney("tutorial_complete");WoolProgress.AdvanceOnboarding(WoolOnboardingStep.Complete);overlay.gameObject.SetActive(false);hud.CloseEngagement();game.OpenHome();shown=(WoolOnboardingStep)(-1);}
         void FinishProfileHome(){WoolProgress.FinishProfileIntro();overlay.gameObject.SetActive(false);hud.CloseEngagement();game.OpenHome();shown=(WoolOnboardingStep)(-1);}
         void Advance(WoolOnboardingStep step){
+            if(Step==WoolOnboardingStep.Login && step==WoolOnboardingStep.TasksMeter)WoolGameController.TrackTutorial("daily_tasks","claim_first_task");
+            if(Step==WoolOnboardingStep.TasksMeter)WoolGameController.TrackTutorial("daily_tasks","view_rewards",true);
+            if(Step==WoolOnboardingStep.Spin && WoolProgress.LuckySpinUnlocked)
+                WoolGameController.TrackTutorial("lucky_spin",WoolProgress.OnboardingSpinTaken?"view_reward":"continue",WoolProgress.OnboardingSpinTaken);
+            if(Step!=step)WoolGameController.TrackTutorial("onboarding",Step.ToString());
             if(step==WoolOnboardingStep.Profile&&!WoolProgress.FeatureTutorialOnly){FinishIntroHome();return;}
             if(step==WoolOnboardingStep.Avatar&&WoolProgress.ProfileAvatarComplete){FinishProfileHome();return;}
             if(step==WoolOnboardingStep.Name&&WoolProgress.ProfileNameComplete){step=WoolOnboardingStep.Avatar;if(WoolProgress.ProfileAvatarComplete){FinishProfileHome();return;}}

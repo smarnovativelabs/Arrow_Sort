@@ -221,7 +221,7 @@ namespace WoolGame
             primaryText.color=Color.white;primaryText.outlineWidth=.12f;
             primaryText.outlineColor=WoolArt.Hex("287909");
         }
-        public void Hide() { gameplayInputBlockedThroughFrame=Time.frameCount+1;RemovalSpotlight(false);RestoreWarehouseTutorial();RestoreLosePresentation();RestoreWinPresentation();RestoreUnlockPresentation();modal.SetActive(false); }
+        public void Hide() { gameplayInputBlockedThroughFrame=Time.frameCount+1;RemovalSpotlight(false);RestoreWarehouseTutorial();RestoreLosePresentation();RestoreWinPresentation();RestoreUnlockPresentation();if(modal.activeSelf)WoolGameController.TrackAction("panel_close",new Firebase.Analytics.Parameter("screen_name","gameplay_dialog"));modal.SetActive(false); }
         Image Icon(Transform parent,int index,Vector2 size,Vector2 position)
         {
             var rt=Rect("Icon "+index,parent,new Vector2(.5f,.5f),new Vector2(.5f,.5f),size,position);
